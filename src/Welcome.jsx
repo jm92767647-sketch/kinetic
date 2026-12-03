@@ -36,7 +36,7 @@ export default function WelcomeEntry({renderGuide}){
   const finish=()=>{
    if(finished)return;
    finished=true;
-   focusTab.current=true;
+   focusTab.current=flight.keyboard;
    location.hash=flight.destination.hash;
    setMode(flight.destination.mode);
    setFlight(null);
@@ -63,7 +63,7 @@ export default function WelcomeEntry({renderGuide}){
   event.preventDefault();
   if(flight)return;
   const el=event.currentTarget;
-  setFlight({destination,rect:el.getBoundingClientRect()});
+  setFlight({destination,rect:el.getBoundingClientRect(),keyboard:event.detail===0});
  }
 
  if(!mode&&!flight)return <Welcome onChoose={choose}/>;
