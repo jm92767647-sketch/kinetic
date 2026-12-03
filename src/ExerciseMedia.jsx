@@ -1,5 +1,6 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useContext,useEffect,useRef,useState} from 'react';
 import Anatomy from './Anatomy';
+import {GuidePlaybackContext} from './Welcome.jsx';
 import {exerciseMedia} from './exerciseMedia.js';
 import {correctedExerciseIds} from './correctedMotions.js';
 import TransparentVideo from './TransparentVideo.jsx';
@@ -7,6 +8,7 @@ import TransparentVideo from './TransparentVideo.jsx';
 const assetUrl=path=>`${import.meta.env.BASE_URL}${path}?v=repair-20261019-10`;
 
 export default function ExerciseMedia({exercise:e}){
+ const guideReady=useContext(GuidePlaybackContext);
  const [variantIndex,setVariantIndex]=useState(0);
  const [paused,setPaused]=useState(()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
  const [failed,setFailed]=useState(false);
@@ -17,9 +19,26 @@ export default function ExerciseMedia({exercise:e}){
  useEffect(()=>{
   const video=videoRef.current;
   if(!video||failed)return;
-  if(paused)video.pause();
-  else video.play().catch(()=>setPaused(true));
- },[variant?.src,paused,failed]);
+  // Keep playback intent separate from browser pauses while the entry is hidden.
+  if(paused||!guideReady){video.pause();return}
+  let cancelled=false;
+  video.muted=true;
+  video.defaultMuted=true;
+  const play=()=>{
+   if(!video.paused)return;
+   video.play().catch(error=>{
+    if(!cancelled&&error.name!=='AbortError')setPaused(true);
+   });
+  };
+  video.addEventListener('loadeddata',play);
+  video.addEventListener('canplay',play);
+  play();
+  return()=>{
+   cancelled=true;
+   video.removeEventListener('loadeddata',play);
+   video.removeEventListener('canplay',play);
+  };
+ },[variant?.src,paused,failed,guideReady]);
 
  if(correctedExerciseIds.includes(e.id))return <Anatomy exercise={e} corrected/>;
  if(!variant||failed)return <>
@@ -30,14 +49,14 @@ export default function ExerciseMedia({exercise:e}){
  const toggle=()=>{
   const video=videoRef.current;
   if(!video)return;
-  if(video.paused)video.play().catch(()=>setPaused(true));
-  else video.pause();
+  if(paused){setPaused(false);video.play().catch(()=>setPaused(true));}
+  else {setPaused(true);video.pause();}
  };
 
  return <section className="movement">
   <h1 className="movement-heading">{e.name}</h1>
   <div className="exercise-media-stage" style={{position:'relative'}}>
-   <TransparentVideo key={variant.src} videoRef={videoRef} src={assetUrl(variant.src.replace(/\.webm$/,'-packed.mp4'))} poster={assetUrl(variant.poster)} label={`${e.name} · ${variant.sourceExercise} 동작 영상`} autoPlay={!paused} onPlay={()=>setPaused(false)} onPause={()=>setPaused(true)} onError={()=>setFailed(true)}/>
+   <TransparentVideo key={variant.src} videoRef={videoRef} src={assetUrl(variant.src.replace(/\.webm$/,'-packed.mp4'))} poster={assetUrl(variant.poster)} label={`${e.name} · ${variant.sourceExercise} 동작 영상`} autoPlay={guideReady&&!paused} onError={()=>setFailed(true)}/>
   </div>
   <div className="animation-controls">
    <button className="pause-button" onClick={toggle} aria-pressed={paused}>{paused?'▷ 재생':'Ⅱ 일시정지'}</button>

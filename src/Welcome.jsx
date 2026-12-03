@@ -1,6 +1,8 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import React,{createContext,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {days,muscles,trainingGroups} from './data.js';
 import './Welcome.css';
+
+export const GuidePlaybackContext=createContext(true);
 
 const asset=path=>`${import.meta.env.BASE_URL}${path}`;
 const trainingTypes=Object.keys(trainingGroups);
@@ -66,7 +68,7 @@ export default function WelcomeEntry({renderGuide}){
 
  if(!mode&&!flight)return <Welcome onChoose={choose}/>;
  return <>
-  <div ref={guide} className={flight?'welcome-arriving':undefined} inert={flight?true:undefined}>{renderGuide(mode??flight.destination.mode)}</div>
+  <div ref={guide} className={flight?'welcome-arriving':undefined} inert={flight?true:undefined}><GuidePlaybackContext.Provider value={!flight}>{renderGuide(mode??flight.destination.mode)}</GuidePlaybackContext.Provider></div>
   {flight&&<div className="welcome-transition" ref={overlay} aria-hidden="true">
    <div className="welcome-transition-cover" inert><Welcome departing={flight.destination.hash}/></div>
    <div className="welcome-menu-link welcome-flight-card" ref={card} style={{'--from-x':`${flight.rect.left}px`,'--from-y':`${flight.rect.top}px`,'--from-w':`${flight.rect.width}px`,'--from-h':`${flight.rect.height}px`,left:flight.rect.left,top:flight.rect.top,width:flight.rect.width,height:flight.rect.height}}>
